@@ -42,7 +42,7 @@ interface Input {
   readonly interruption?: () => "user" | "shutdown" | undefined
   /** Records that the step is about to stop the execution itself, so it settles as that stop rather than teardown. */
   readonly stopReason?: (reason: "user") => Effect.Effect<void>
-  /** Whether a daemon ticket or, with `full_codemode`, a Code Mode handoff is in flight. */
+  /** Whether a daemon ticket or a Code Mode handoff is in flight. */
   readonly handoffPrepared?: () => boolean
   readonly sessionID: SessionSchema.ID
   readonly assistantMessageID: SessionMessage.ID
@@ -130,7 +130,7 @@ export const make = Effect.gen(function* () {
         Effect.flatMap((settled) => (Option.isSome(settled) ? Effect.void : interruptTools)),
       )
     })
-    // A daemon ticket, or with full_codemode a planned Code Mode handoff that issued no ticket: either leaves the
+    // A daemon ticket, or a planned Code Mode handoff that issued no ticket: either leaves the
     // interrupted step as a crash would for the next server to settle.
     const handingOff = () => input.handoffPrepared?.() === true
     const executeTool = (call: ToolCallEvent, cancel: Cancel) => {
@@ -150,7 +150,7 @@ export const make = Effect.gen(function* () {
     // A local execution starts only after its Tool.Called publication completes.
     // Read to the end, not just the finish event, so the next request can reuse this response.
     // The span covers only the provider stream, so model time separates from tools, which run in this consumer.
-    const providerStream = llm.stream(input.prepared.request, input.prepared.options).pipe(
+    const providerStream = llm.stream(input.prepared.request, { ...input.prepared.options, retry: false }).pipe(
       Stream.provideContext(input.prepared.context ?? Context.empty()),
       Stream.withSpan("LLM.stream", { attributes: modelAttributes }),
       Stream.runForEach((event) =>
